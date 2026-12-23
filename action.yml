@@ -1,0 +1,30 @@
+name: "Embody Sticky Disk"
+description: "Keeps a folder between jobs on Embody runners: a disk of the repository's, mounted at a path."
+branding:
+  icon: hard-drive
+  color: blue
+inputs:
+  key:
+    description: "Names the disk within the repository. A key longer than 64 characters, or with characters other than letters, digits and . _ / -, is hashed."
+    required: true
+  path:
+    description: "The folder to mount the disk on. ~ is the home folder; a relative path is under the workspace."
+    required: true
+  commit:
+    description: "When the disk is saved after a job that passed: true (always), on-change (only if something was written), false (never), if-missing (only when it started empty)."
+    required: false
+    default: "true"
+  size-gb:
+    description: "Disk size in GB, at most the plan's maximum. 0 takes the plan's default."
+    required: false
+    default: "0"
+outputs:
+  result:
+    description: "mounted, late, refused, failed, no_drive, or none when the runner is not Embody's"
+  cache:
+    description: "warm (the last save came back), cold (a new empty disk) or none"
+  request-id:
+    description: "The runner agent's ID for the disk"
+runs:
+  using: node24
+  main: index.js
