@@ -96,7 +96,7 @@ async function run({env = process.env, socketPath = AGENT_SOCKET, timeoutMs = AN
   let outputs = {result: 'none', cache: 'none', 'request-id': ''};
   if (!fs.existsSync(socketPath)) {
     plainFolder(disk.path, log);
-    log(command('notice', `Not an Embody runner: ${disk.path} is a plain folder for this job.`));
+    log(command('notice', `No Embody disk on this runner: ${disk.path} is a plain folder for this job.`));
   } else {
     try {
       const answer = await askAgent(socketPath, {name: disk.name, path: disk.path, size_gb: disk.sizeGB, kind: 'sticky',

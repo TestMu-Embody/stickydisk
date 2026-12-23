@@ -80,7 +80,7 @@ test('off Embody the folder is a plain one and the step goes on', async () => {
   assert.deepEqual(outputs, {result: 'none', cache: 'none', 'request-id': ''});
   assert.ok(fs.statSync(path.join(env.HOME, '.npm')).isDirectory());
   assert.equal(outputsOf(env), 'result=none\ncache=none\nrequest-id=\n');
-  assert.match(logs.join('\n'), /::notice::Not an Embody runner/);
+  assert.match(logs.join('\n'), /::notice::No Embody disk on this runner/);
 });
 
 test('the agent gets the disk request and a mounted answer sets the outputs', async t => {
