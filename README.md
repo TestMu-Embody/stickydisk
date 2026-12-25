@@ -1,6 +1,6 @@
 # Embody Sticky Disk
 
-Keeps a folder between jobs on Embody's Linux runners. The repository's disk named by `key` is mounted on `path`: it
+Keeps a folder between jobs on Embody's Linux and Mac runners. The repository's disk named by `key` is mounted on `path`: it
 comes back as the last job that passed left it (`warm`), or new and empty the first time (`cold`).
 
 ```yaml
@@ -47,6 +47,16 @@ jobs:
 - Up to 5 sticky disks per job. The same key twice in a job gets the same disk on the same path.
 - The path must be absolute once resolved, not `/`, not the runner's own folder or its parents, and inside the runner's
   folder only below `_work` (not in its `_` folders, except `_tool`).
+
+## Mac runners
+
+On Embody's Mac runners (`embody-macos-*`) the repository has one disk, and each key is a folder on it:
+
+- The first sticky disk step of a job asks for the disk; Embody plugs it into the running Mac, where it appears at
+  `/Volumes/sticky`. A new disk takes about a minute (it is formatted first), a saved one a few seconds.
+- `path` becomes a link to the key's folder. Whatever was at `path` is moved to `<path>.before-sticky-disk`.
+- The disk is saved after a job that passed on the default branch. `commit` and `size-gb` are not used: the plan's
+  size applies.
 
 ## Isolation
 
