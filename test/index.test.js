@@ -7,7 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const {test} = require('node:test');
 
-const {diskName, resolvePath, readInputs, run} = require('../index.js');
+const {diskName, resolvePath, readInputs, allowedPath, run} = require('../index.js');
 
 const scratch = () => fs.mkdtempSync(path.join(os.tmpdir(), 'stickydisk-'));
 
@@ -110,4 +110,64 @@ test('an agent that never answers counts as failed', async t => {
   const outputs = await run({env, socketPath: agent.socketPath, timeoutMs: 200, log: line => logs.push(line)});
   assert.equal(outputs.result, 'failed');
   assert.match(logs.join('\n'), /no answer within 0.2 s/);
+});
+
+// fakeEmbody answers a Mac step's job report with status, keeps what it got, and plugs the disk in: it makes the volume.
+async function fakeEmbody(t, status, volume) {
+  const reports = [];
+  const server = http.createServer((request, response) => {
+    let text = '';
+    request.on('data', chunk => { text += chunk; });
+    request.on('end', () => {
+      reports.push({auth: request.headers.authorization, body: JSON.parse(text)});
+      if (status === 202) {
+        fs.mkdirSync(volume, {recursive: true});
+      }
+      response.writeHead(status).end();
+    });
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => { server.closeAllConnections(); server.close(); });
+  return {url: `http://127.0.0.1:${server.address().port}/v1/github/runners/report`, reports};
+}
+
+function macEnv(inputs, url) {
+  const env = jobEnv(inputs);
+  Object.assign(env, {EMBODY_REPORT_URL: url, EMBODY_REPORT_TOKEN: 'runner.secret', GITHUB_REPOSITORY: 'acme/web',
+    GITHUB_REPOSITORY_ID: '78', GITHUB_RUN_ID: '5', GITHUB_RUN_ATTEMPT: '2', RUNNER_WORKSPACE: path.join(env.GITHUB_WORKSPACE, '..', 'r')});
+  return env;
+}
+
+test('allowedPath keeps the home folder, the volume and the runner itself out of reach', () => {
+  const home = '/Users/lease', volume = '/Volumes/sticky', work = '/Users/lease/actions-runner/_work';
+  for (const [target, want] of [['/Users/lease/.npm', true], ['/opt/cache', true], [`${work}/web/web/node_modules`, true],
+    [`${work}/_tool/node`, true], ['/', false], ['/Users', false], [home, false], ['/Volumes/sticky/x', false],
+    ['/Users/lease/actions-runner', false], ['/Users/lease/actions-runner/bin', false], [work, false], [`${work}/_temp`, false]]) {
+    assert.equal(allowedPath(target, home, volume, work), want, target);
+  }
+});
+
+test('on a Mac the step reports its job, waits for the volume and links each key to a folder on it', async t => {
+  const volume = path.join(scratch(), 'sticky'), embody = await fakeEmbody(t, 202, volume);
+  const env = macEnv({key: 'acme/web-npm', path: '~/.npm'}, embody.url), logs = [];
+  fs.mkdirSync(path.join(env.HOME, '.npm'), {recursive: true});
+  fs.writeFileSync(path.join(env.HOME, '.npm', 'old'), 'kept');
+  const options = {env, platform: 'darwin', macVolume: volume, macWaitMs: 5_000, log: line => logs.push(line)};
+  assert.deepEqual(await run(options), {result: 'mounted', cache: 'cold', 'request-id': ''});
+  const folder = path.join(volume, 'acme%2Fweb-npm');
+  assert.equal(fs.readlinkSync(path.join(env.HOME, '.npm')), folder);
+  assert.equal(fs.readFileSync(path.join(env.HOME, '.npm.before-sticky-disk', 'old'), 'utf8'), 'kept');
+  assert.deepEqual(embody.reports, [{auth: 'Bearer runner.secret', body: {repository: 'acme/web', repository_id: 78, run_id: 5, run_attempt: 2, kind: 'sticky'}}]);
+  assert.deepEqual(await run(options), {result: 'mounted', cache: 'warm', 'request-id': ''}, 'the same key twice');
+});
+
+test('on a Mac a disk that does not come, or a refused report, leaves a plain folder', async t => {
+  const volume = path.join(scratch(), 'sticky');
+  for (const [status, result] of [[409, 'late'], [401, 'failed']]) {
+    const embody = await fakeEmbody(t, status, volume), env = macEnv({key: 'k', path: 'cache'}, embody.url), logs = [];
+    const outputs = await run({env, platform: 'darwin', macVolume: volume, macWaitMs: 100, log: line => logs.push(line)});
+    assert.equal(outputs.result, result);
+    assert.ok(fs.statSync(path.join(env.GITHUB_WORKSPACE, 'cache')).isDirectory());
+    assert.match(logs.join('\n'), /::warning::No disk for "k"/);
+  }
 });
