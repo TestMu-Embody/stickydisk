@@ -34,7 +34,7 @@ function resolvePath(folder, home, workspace) {
 
 function readInputs(env) {
   const input = name => (env[`INPUT_${name.toUpperCase()}`] || '').trim();
-  const key = input('key'), folder = input('path'), commit = input('commit') || 'true', size = input('size-gb') || '0';
+  const key = input('key'), folder = input('path'), commit = input('commit') || 'true';
   if (!key) {
     throw new Error('key is required');
   }
@@ -44,11 +44,8 @@ function readInputs(env) {
   if (!COMMITS.includes(commit)) {
     throw new Error(`commit must be one of ${COMMITS.join(', ')}, not "${commit}"`);
   }
-  if (!/^\d+$/.test(size)) {
-    throw new Error(`size-gb must be a whole number, not "${size}"`);
-  }
   return {key, name: diskName(key), path: resolvePath(folder, env.HOME || os.homedir(), env.GITHUB_WORKSPACE || process.cwd()),
-    commit, sizeGB: Number(size)};
+    commit};
 }
 
 // askAgent sends the disk request to the agent's socket and returns its JSON answer.
@@ -99,8 +96,7 @@ async function run({env = process.env, socketPath = AGENT_SOCKET, timeoutMs = AN
     log(command('notice', `No Embody disk on this runner: ${disk.path} is a plain folder for this job.`));
   } else {
     try {
-      const answer = await askAgent(socketPath, {name: disk.name, path: disk.path, size_gb: disk.sizeGB, kind: 'sticky',
-        commit: disk.commit}, timeoutMs);
+      const answer = await askAgent(socketPath, {name: disk.name, path: disk.path, kind: 'sticky', commit: disk.commit}, timeoutMs);
       outputs = {result: answer.result || 'failed', cache: answer.cache || 'none', 'request-id': answer.request_id || ''};
     } catch (err) {
       outputs.result = 'failed';
