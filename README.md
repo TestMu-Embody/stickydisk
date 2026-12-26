@@ -28,7 +28,6 @@ jobs:
 | `key` | yes | | Names the disk within the repository. Up to 64 characters of `A-Z a-z 0-9 . _ / -` are used as they are; any other key is hashed, so keys with `hashFiles()` work. |
 | `path` | yes | | The folder to mount on. `~` is the home folder; a relative path is under the workspace. Whatever was in the folder is hidden while the disk is on it. |
 | `commit` | no | `true` | When the disk is saved after a job that passed: `true` always, `on-change` only if something was written, `false` never, `if-missing` only when it started empty. |
-| `size-gb` | no | `0` | Disk size in GB, at most your plan's maximum. `0` takes the plan's default. |
 
 ## Outputs
 

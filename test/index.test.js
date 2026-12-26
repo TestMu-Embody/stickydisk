@@ -68,10 +68,8 @@ test('readInputs refuses what the agent would refuse', () => {
   assert.throws(() => readInputs(jobEnv({path: 'x'})), /key is required/);
   assert.throws(() => readInputs(jobEnv({key: 'k'})), /path is required/);
   assert.throws(() => readInputs(jobEnv({key: 'k', path: 'x', commit: 'yes'})), /commit must be one of/);
-  assert.throws(() => readInputs(jobEnv({key: 'k', path: 'x', 'size-gb': '1.5'})), /size-gb must be a whole number/);
   const inputs = readInputs(jobEnv({key: 'k', path: 'x'}));
   assert.equal(inputs.commit, 'true');
-  assert.equal(inputs.sizeGB, 0);
 });
 
 test('off Embody the folder is a plain one and the step goes on', async () => {
@@ -85,12 +83,12 @@ test('off Embody the folder is a plain one and the step goes on', async () => {
 
 test('the agent gets the disk request and a mounted answer sets the outputs', async t => {
   const agent = await fakeAgent(t, {request_id: 'R1', result: 'mounted', cache: 'warm'});
-  const env = jobEnv({key: 'x'.repeat(70), path: 'node_modules', commit: 'on-change', 'size-gb': '20'});
+  const env = jobEnv({key: 'x'.repeat(70), path: 'node_modules', commit: 'on-change'});
   const outputs = await run({env, socketPath: agent.socketPath, log: () => {}});
   assert.deepEqual(outputs, {result: 'mounted', cache: 'warm', 'request-id': 'R1'});
   assert.equal(outputsOf(env), 'result=mounted\ncache=warm\nrequest-id=R1\n');
   assert.deepEqual(agent.bodies, [{method: 'POST', url: '/v1/disks', body: {name: diskName('x'.repeat(70)),
-    path: path.join(env.GITHUB_WORKSPACE, 'node_modules'), size_gb: 20, kind: 'sticky', commit: 'on-change'}}]);
+    path: path.join(env.GITHUB_WORKSPACE, 'node_modules'), kind: 'sticky', commit: 'on-change'}}]);
 });
 
 test('any other answer leaves a plain folder and a warning, never a failed step', async t => {

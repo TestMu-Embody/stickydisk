@@ -14,10 +14,6 @@ inputs:
     description: "When the disk is saved after a job that passed: true (always), on-change (only if something was written), false (never), if-missing (only when it started empty)."
     required: false
     default: "true"
-  size-gb:
-    description: "Disk size in GB, at most the plan's maximum. 0 takes the plan's default."
-    required: false
-    default: "0"
 outputs:
   result:
     description: "mounted, late, refused, failed, no_drive, or none when the runner is not Embody's"
