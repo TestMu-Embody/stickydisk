@@ -6,7 +6,7 @@ comes back as the last job that passed left it (`warm`), or new and empty the fi
 ```yaml
 jobs:
   build:
-    runs-on: embody-ubuntu-24.04
+    runs-on: embody-2vcpu-ubuntu-2404
     steps:
       - uses: actions/checkout@v4
       - uses: testmu-embody/stickydisk@v1
@@ -39,8 +39,8 @@ jobs:
 
 ## How it behaves
 
-- A disk is saved only after a job that passed, and only as `commit` allows. A failed or cancelled job leaves the last
-  save as it was.
+- A disk is saved only after a job that passed on the default branch (a push, a scheduled or a manual run), and only as
+  `commit` allows. Any other job leaves the last save as it was.
 - Without a disk (another runner, or any answer but `mounted`) the folder is a plain one, the step logs why, and the job
   goes on.
 - Up to 5 sticky disks per job. The same key twice in a job gets the same disk on the same path.
@@ -60,8 +60,8 @@ On Embody's Mac runners (`embody-macos-*`) the repository has one disk, and each
 ## Isolation
 
 Each repository has its own disks: the same key in two repositories names two disks. Every branch and pull request of
-one repository shares them, so a pull request's job that passes can change what `main` gets next. Use `commit: false` in
-pull request workflows, or put `${{ github.ref_name }}` in the key, where that matters. Fork pull requests never save.
+one repository starts from the default branch's last save, and what it writes is gone after its job: only the default
+branch's own jobs change what the next job gets.
 
 ## Development
 
